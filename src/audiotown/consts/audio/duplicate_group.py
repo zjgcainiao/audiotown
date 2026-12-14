@@ -19,8 +19,11 @@ class DuplicateGroup:
         records = self.records
         sorted_recs = sorted(
             self.records,
-            key=lambda x: (not x.audio_format.is_lossless, -to_int(x.bitrate_bps)),
+            key=lambda x: (
+                not (x.audio_format.is_lossless if x.audio_format is not None else False),
+                -to_int(x.bitrate_bps),
+            ),
         )
 
         # 2. Sum up every file EXCEPT the first one (the keeper)
-        return sum(rec.size_bytes for rec in sorted_recs[1:])
+        return sum(rec.size_bytes or 0 for rec in sorted_recs[1:])

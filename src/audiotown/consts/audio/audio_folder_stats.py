@@ -121,7 +121,6 @@ class AudioFolderStats:
                 (self.by_tier,  rec.quality_tier().value),
                 (self.by_lossy_band, rec.lossy_bitrate_band().value if rec.lossy_bitrate_band() is not None else "non lossy"),
                 (self.by_channels, str(rec.channels)),
-                (self.by_genre, str(rec.genre)),
                 (self.by_detected_language, rec.detected_primary_language_name),
             ):
                 self._bump(table, key, size)
@@ -146,8 +145,8 @@ class AudioFolderStats:
             self.missing_album += 1
         else:
             self._bump(self.by_album, rec.album, size)
-        # if rec.genre:
-        #     self._bump(self.by_genre, rec.genre, size)
+        if rec.genre:
+            self._bump(self.by_genre, rec.genre, size)
 
         extracted_year = extract_year_from_str(rec.year or "")
         if extracted_year:
@@ -163,7 +162,7 @@ class AudioFolderStats:
             meta_key = sanitize_metadata(meta_key)
             # e.g., "01. Hotel California.mp3" -> "01 hotel california"
             name_key = self._normalize_key(rec.file_path.stem)
-            name_key = sanitize_metadata(meta_key)
+            name_key = sanitize_metadata(name_key)
             primary_key = meta_key if meta_key and len(meta_key) > 3 else name_key
             # refined_fp = self._normalize_key(fp)
             self._bump2(self.by_fingerprint, primary_key, size, rec)
@@ -207,7 +206,7 @@ class AudioFolderStats:
         return s
 
     def find_duplicates(
-        self, audio_records: list[AudioRecord] = list()
+        self, audio_records: list[AudioRecord] | None = None
     ) -> list[DuplicateGroup]:
         # We use a set of keys to avoid double-counting the same file
         buckets: defaultdict[str, list[AudioRecord]] = defaultdict(list)

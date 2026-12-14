@@ -3,139 +3,139 @@ LANGUAGE_MAP = {
     "eng": "eng",
     "en": "eng",
     "english": "eng",
-    "en-US": "eng",
-    "en-GB": "eng",
+    "en-us": "eng",
+    "en-gb": "eng",
     
     # Spanish
     "spa": "spa",
     "es": "spa",
     "spanish": "spa",
-    "es-ES": "spa",
-    "es-MX": "spa",
+    "es-es": "spa",
+    "es-mx": "spa",
     
     # French
     "fra": "fra",
     "fre": "fra",  # Alternative code
     "fr": "fra",
     "french": "fra",
-    "fr-FR": "fra",
-    "fr-CA": "fra",
+    "fr-fr": "fra",
+    "fr-ca": "fra",
     
     # German
     "deu": "deu",
     "ger": "deu",
     "de": "deu",
     "german": "deu",
-    "de-DE": "deu",
+    "de-de": "deu",
     
     # Italian
     "ita": "ita",
     "it": "ita",
     "italian": "ita",
-    "it-IT": "ita",
+    "it-it": "ita",
     
     # Portuguese
     "por": "por",
     "pt": "por",
     "portuguese": "por",
-    "pt-PT": "por",
-    "pt-BR": "por",
+    "pt-pt": "por",
+    "pt-br": "por",
     
     # Russian
     "rus": "rus",
     "ru": "rus",
     "russian": "rus",
-    "ru-RU": "rus",
+    "ru-ru": "rus",
     
     # Arabic
     "ara": "ara",
     "ar": "ara",
     "arabic": "ara",
-    "ar-SA": "ara",
-    "ar-EG": "ara",
+    "ar-sa": "ara",
+    "ar-eg": "ara",
     
     # Chinese
     "zho": "zho",
     "chi": "zho",
     "zh": "zho",
     "chinese": "zho",
-    "zh-CN": "zho",  # Simplified
-    "zh-TW": "zho",  # Traditional
+    "zh-cn": "zho",  # Simplified
+    "zh-tw": "zho",  # Traditional
     
     # Japanese
     "jpn": "jpn",
     "ja": "jpn",
     "japanese": "jpn",
-    "ja-JP": "jpn",
+    "ja-jp": "jpn",
     
     # Korean
     "kor": "kor",
     "ko": "kor",
     "korean": "kor",
-    "ko-KR": "kor",
+    "ko-kr": "kor",
     
     # Hindi
     "hin": "hin",
     "hi": "hin",
     "hindi": "hin",
-    "hi-IN": "hin",
+    "hi-in": "hin",
     
     # Dutch
     "nld": "nld",
     "dut": "nld",
     "nl": "nld",
     "dutch": "nld",
-    "nl-NL": "nld",
+    "nl-nl": "nld",
     
     # Turkish
     "tur": "tur",
     "tr": "tur",
     "turkish": "tur",
-    "tr-TR": "tur",
+    "tr-tr": "tur",
     
     # Polish
     "pol": "pol",
     "pl": "pol",
     "polish": "pol",
-    "pl-PL": "pol",
+    "pl-pl": "pol",
     
     # Swedish
     "swe": "swe",
     "sv": "swe",
     "swedish": "swe",
-    "sv-SE": "swe",
+    "sv-se": "swe",
     
     # Greek
     "ell": "ell",
     "gre": "ell",
     "el": "ell",
     "greek": "ell",
-    "el-GR": "ell",
+    "el-gr": "ell",
     
     # Hebrew
     "heb": "heb",
     "he": "heb",
     "iw": "heb",  # Older code
     "hebrew": "heb",
-    "he-IL": "heb",
+    "he-il": "heb",
     
     # Thai
     "tha": "tha",
     "th": "tha",
     "thai": "tha",
-    "th-TH": "tha",
+    "th-th": "tha",
     
     # Vietnamese
     "vie": "vie",
     "vi": "vie",
     "vietnamese": "vie",
-    "vi-VN": "vie",
+    "vi-vn": "vie",
     
     # Indonesian
     "ind": "ind",
     "id": "ind",
     "indonesian": "ind",
-    "id-ID": "ind",
+    "id-id": "ind",
     
     # Undefined/Unknown
     "und": None,
@@ -145,8 +145,10 @@ LANGUAGE_MAP = {
 }
 
 def map_language(lang_code):
-    lang_map = LANGUAGE_MAP
-    return lang_map.get(lang_code.lower(), lang_code.lower())
+    if not lang_code:
+        return None
+    normalized = str(lang_code).strip().lower()
+    return LANGUAGE_MAP.get(normalized, normalized)
 
 
 # Create a separate mapping for display names

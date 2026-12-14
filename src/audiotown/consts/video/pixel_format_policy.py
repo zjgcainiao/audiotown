@@ -134,7 +134,7 @@ class PixelFormat(StrEnum):
             return False
     @property
     def is_10bit(self) -> bool:
-        if self in PixelFormat.eight_bit_formats():
+        if self in PixelFormat.ten_bit_formats():
             return True
         else: 
             return False
@@ -147,7 +147,7 @@ class PixelFormat(StrEnum):
             return False
     @property
     def is_16bit(self) -> bool:
-        if self in PixelFormat.twelve_bit_formats():
+        if self in PixelFormat.sixteen_bit_formats():
             return True
         else: 
             return False

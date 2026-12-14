@@ -57,17 +57,20 @@ def create_report_for_convert(
             err=True,
             fg="yellow",
         )
-        return False, "Unexpected Error during ffmpeg"
+        return False, f"Unexpected error exporting report: {e}"
 
 
 def generate_report_for_stats(
-    report_path: Path, stats_folder: Path, stats: AudioFolderStats
+    report_path: Path,
+    stats_folder: Path,
+    stats: AudioFolderStats,
+    session_logger: SessionLogger = logger,
 ) -> bool:
     """
     Creates a standardized report bundle (JSON and Log) for Audiotown.
     """
     if not report_path or not report_path.is_dir():
-        logger.stream(
+        session_logger.stream(
             f" Cannot find {report_path} or the report path is invalid.",
             err=True,
             fg="yellow",
@@ -77,7 +80,7 @@ def generate_report_for_stats(
     report_path.mkdir(parents=True, exist_ok=True)
     metadata = [
         "Software Name: Audiotown",
-        f"Version: f{audiotown.__version__}",
+        f"Version: {audiotown.__version__}",
         f"timestamp: {datetime.now().isoformat()}",
         f"User: {Path.home().name}",
         f"Python: {platform.python_version()}",
@@ -85,8 +88,6 @@ def generate_report_for_stats(
         f"folder: {str(stats_folder.absolute())}",
         f"report_folder: {str(report_path.resolve())}",
     ]
-    # meta_text = "\n".join(metadata)
-    # metadata = dataclasses.asdict(MetaContent())
     meta_text = MetaContent().to_text()
     meta_text = meta_text + "\n" + "\n".join(
         [
@@ -98,7 +99,7 @@ def generate_report_for_stats(
     Path(report_path / "meta.txt").write_text(meta_text, encoding="utf-8")
 
     Path(report_path / "run.log").write_text(
-        logger.get_full_log(), encoding="utf-8"
+        session_logger.get_full_log(), encoding="utf-8"
     )
 
     json_data = {"metadata": metadata, "data": dataclasses.asdict(stats)}
@@ -109,9 +110,9 @@ def generate_report_for_stats(
         )
         json_file.write_text(json_data, encoding="utf-8")
 
-        logger.stream(f"'report' dir: {report_path.resolve()}")
+        session_logger.stream(f"'report' dir: {report_path.resolve()}")
     except Exception as e:
-        logger.stream(
+        session_logger.stream(
             f"[!] Failed to export report: {e}. Error Type: {type(e).__name__}",
             err=True,
         )

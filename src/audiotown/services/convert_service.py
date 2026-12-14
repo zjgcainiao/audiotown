@@ -2,6 +2,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import threading
 from typing import Callable
 from pathlib import Path
 # from audiotown.consts.ffmpeg_config import FFmpegConfig
@@ -18,7 +19,6 @@ from audiotown.consts.video import video_record
 from audiotown.consts.video.policy_decision import PolicyDecision
 from audiotown.consts.video.video_container import VideoContainer
 from audiotown.services.policy_service import PolicyService
-from numpy import isin
 from .probe_service import ProbeService
 from audiotown.utils import find_external_cover
 from audiotown.logger import SessionLogger
@@ -147,16 +147,22 @@ class ConvertService:
             cmd.extend(["-b:a", selected_bitrate])
         # temp_output = str(output_path) + ".tmp"
         temp_output = output_path.with_name(
-             f"{output_path.stem}.{os.getpid()}.tmp{output_path.suffix}"
+            f"{output_path.stem}.{os.getpid()}.{threading.get_ident()}.tmp{output_path.suffix}"
         )
         temp_output_path = Path(temp_output)
 
+        if has_embedded_artwork or has_external_artwork:
+            cmd.extend(
+                [
+                    "-c:v",
+                    str(art_copy_method),
+                    "-disposition:v:0",
+                    "attached_pic",
+                ]
+            )
+
         cmd.extend(
             [
-                "-c:v",
-                str(art_copy_method),
-                "-disposition:v:0",
-                "attached_pic",
                 "-map_metadata",
                 "0",
                 "-y",
@@ -248,7 +254,7 @@ class ConvertService:
 
             #  SUCCESS: Log the stderr because that contains the bitrate/codec info
             # stderr_data = process.stderr.read() if process.stderr else ""
-            temp_output_path.rename(output_path)
+            temp_output_path.replace(output_path)
 
             return True, f"FFmpeg Output: {stderr_data.strip()}"
         # except subprocess.CalledProcessError as e:
@@ -286,50 +292,47 @@ class ConvertService:
             target_policy.apply(video_record=video_record, decision=decision)
         builder_service = CommandBuilderService(self.ffmpeg_path, self.logger)
         temp_output = output_path.with_name(
-             f"{output_path.stem}.{os.getpid()}.tmp{output_path.suffix}"
+            f"{output_path.stem}.{os.getpid()}.{threading.get_ident()}.tmp{output_path.suffix}"
         )
         temp_output_path = Path(temp_output)
         args = builder_service.build(
             video_record=video_record, output_path=temp_output_path, decision=decision
         )
         cmd = args
+        if not cmd:
+            return False, "No playable audio/video streams to convert."
 
-        logger.regular_log(f"In ConvertService.... Decision: {decision}\n")
-        logger.regular_log(f"In ConvertService.... cmd: {cmd}")
+        self.logger.regular_log(f"In ConvertService.... Decision: {decision}\n")
+        self.logger.regular_log(f"In ConvertService.... cmd: {cmd}")
+
+        if self.dry_run:
+            return True, f"[DRY RUN] Planned action: {decision.action}"
 
         try:
             process = subprocess.Popen(
-            # process = subprocess.run(
                 cmd,
-                stdout=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,  # Capture stderr (2>)
                 text=True,
                 errors="replace",
             )
-            # stdout, stderr_data = process.communicate()
-            # We wait for the process to finish
-            # process.wait()
-            # stderr_data = ""
             _, stderr_data = process.communicate()
             stderr_data = stderr_data or ""
 
-            # self.logger.regular_log(f'In ConvertService...pcocess.returncode: {process.returncode}....stderr_data: {stderr_data}')
             if process.returncode != 0:
-                # stderr_data = process.stderr.read() if process.stderr else ""
                 self._cleanup_bad_output(dst=temp_output_path)
                 return (
                     False,
                     f"FFmpeg Error (Code {process.returncode}): {stderr_data.strip()}",
                 )
+            if not temp_output_path.exists():
+                return False, "FFmpeg reported success, but temp output file was not created."
 
-            # SUCCESS: Log the stderr because that contains the bitrate/codec info
-            # stderr_data = process.stderr.read() if process.stderr else ""
-            # if stderr_data:
-            temp_output_path.rename(output_path)
+            temp_output_path.replace(output_path)
             return True, f"FFmpeg Output: {stderr_data.strip()}"
         except subprocess.CalledProcessError as e:
             self._cleanup_bad_output(dst=temp_output_path)
-            logger.stream(f"CRITICAL: {str(e)}", fg="red")
+            self.logger.stream(f"CRITICAL: {str(e)}", fg="red")
             return False, f"CRITICAL: {str(e)}"
         except FileNotFoundError as e:
             self._cleanup_bad_output(dst=temp_output_path)

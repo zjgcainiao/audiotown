@@ -100,20 +100,13 @@ class BaseFormatPolicy(ABC):
             bitrate = au.bit_rate
             if is_apple_ready:
                 au_decision = StreamDecision.COPY
-
+            elif au_codec_name is None:
+                au_format = None
+                bitrate = None
+                au_decision = StreamDecision.DROP
             else:
-                if au_codec_name is None:
-                    au_format = None
-                    bitrate = None
-                    au_decision = StreamDecision.DROP
-                    
-                elif not au_codec_name in AudioFormat.supported_codecs():
-                    au_decision = StreamDecision.DROP
-                    au_format = None
-                    bitrate = None
-                else:
-                    au_decision = StreamDecision.TRANSCODE
-                    au_format = AudioFormat.AAC
+                au_decision = StreamDecision.TRANSCODE
+                au_format = AudioFormat.AAC
 
             decision.audio_stream_decisions.append(
                 AudioStreamDecision(

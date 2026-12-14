@@ -3,7 +3,8 @@ requires = ["setuptools>=80.9.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-where = ["src"] 
+where = ["src"]
+exclude = ["audiotown.pydub*"]
 
 [tool.setuptools.dynamic]
 version = {attr = "audiotown.__version__"}

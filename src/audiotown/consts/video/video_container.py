@@ -47,8 +47,10 @@ class VideoContainer(Enum):
         if suffix is None:
             return None
         suffix = suffix.lower().strip()
+        if suffix and not suffix.startswith("."):
+            suffix = f".{suffix}"
         for member in cls:
-            if member.suffix in suffix:
+            if member.suffix == suffix:
                 return member
         return None
     

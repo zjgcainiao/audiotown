@@ -31,11 +31,13 @@ class AppContext:
     def get_probe_service(self) -> ProbeService:
         return ProbeService(
             ffprobe_path=self.ff_config.require_ffprobe(),
+            service_logger=self.logger,
         )
 
     def get_scan_service(self) -> ScanService:
         return ScanService(
             probe_service=self.get_probe_service(),
+            logger=self.logger,
         )
 
     def get_convert_service(self) -> ConvertService:

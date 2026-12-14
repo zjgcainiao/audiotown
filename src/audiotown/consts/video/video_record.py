@@ -164,26 +164,21 @@ class VideoRecord:
             return AppleCompatibility.NEEDS_REMUX
         else:
             if self.file.suffix.lower() in VideoContainer.supported_suffixes():
-                if self.container_name == VideoContainer.MP4:
-                    return AppleCompatibility.NEEDS_REMUX
                 if self.container_name == VideoContainer.M4V:
                     if any(vi.is_drm_protected for vi in self.video_streams) and any(au.is_drm_protected for au in self.audio_streams):
                         return AppleCompatibility.DRM_PROTECTED
-                else:
-                    return AppleCompatibility.NEEDS_REMUX
                 return AppleCompatibility.NEEDS_TRANSCODE
             else: 
                 return AppleCompatibility.UNSUPPORTED_STRUCTURE
 
     @property
     def is_apple_protected_media(self) -> bool:
-        is_protected = False
         if not self.has_playable_av:
             return False
         for v_stream in self.video_streams:
-            is_protected = v_stream.is_drm_protected and v_stream.codec_tag_string in {"drmi", "drms"}
-            continue
-        return is_protected
+            if v_stream.is_drm_protected and v_stream.codec_tag_string in {"drmi", "drms"}:
+                return True
+        return False
 
     @property
     def languages(self) -> set[str | None]:

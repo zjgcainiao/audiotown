@@ -84,7 +84,8 @@ class VideoFolderStats:
         size = video.size_bytes
 
         self.videos.append(video)
-        self.errors.append(video.error)
+        if video.error:
+            self.errors.append(video.error)
 
         if video.is_readable:
             self.total_readable += 1

@@ -83,7 +83,7 @@ class AudioRecord:
     def find_external_cover_art(self, folder_path: Path) -> Optional[Path]:
         valid_names = {"cover", "folder", "front", "album"}
         valid_extensions = {".jpg", ".jpeg", ".png"}
-        if not folder_path or not Path(folder_path).is_dir:
+        if not folder_path or not Path(folder_path).is_dir():
             return None
         try:
             for file in folder_path.iterdir():
@@ -233,7 +233,7 @@ class AudioRecord:
             return False
         if self.is_pcm() and bits > 24:
             return True
-        if self.is_pcm() and s_rate or 0 > 192 * 1000:
+        if self.is_pcm() and s_rate > 192 * 1000:
             return True
         return False
 
@@ -247,11 +247,19 @@ class AudioRecord:
     @property
     def detected_language(self) -> DetectedLanguage:
         """Analyzes combined metadata to detect script and language."""
-        # Join components into a single 'fingerprint' string
-        tags_str = " ".join(self.raw_tags) if self.raw_tags else ""
-        text_to_analyze = f"{self.title} {self.file_path} {tags_str}"
-        
-        # One-line instantiation
+        parts: list[str] = []
+        if self.title:
+            parts.append(self.title)
+        if self.artist:
+            parts.append(self.artist)
+        if self.album:
+            parts.append(self.album)
+        if self.raw_tags:
+            parts.extend(str(v) for v in self.raw_tags.values() if v is not None)
+        if not parts:
+            parts.append(self.file_path.stem)
+        text_to_analyze = " ".join(parts)
+
         return DetectedLanguage.from_text(text_to_analyze)
 
     @property

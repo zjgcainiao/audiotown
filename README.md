@@ -1,203 +1,168 @@
 # Audiotown: The High-Performance Media Rescuer
 
-A lightweight CLI for standardizing your media library. Optimized for moving legacy files into a high-integrity, Apple-compatible collection.
+[![PyPI version](https://img.shields.io/pypi/v/audiotown)](https://pypi.org/project/audiotown/)
+[![Python versions](https://img.shields.io/pypi/pyversions/audiotown)](https://pypi.org/project/audiotown/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://raw.githubusercontent.com/zjgcainiao/audiotown/main/LICENSE)
 
-## Performance & Core Features
+A lightweight CLI for auditing and standardizing your media library. Built to turn legacy audio and video collections into high-integrity, Apple-compatible libraries for Apple TV, iPhone, iPad, and macOS — no third-party players required.
 
-1. Rapid Library Auditing: Built for scale. Scans ~13,000 files in under 60 seconds.
-2. Lossless Audio Migration: Batch-converts .flac to Apple-friendly .m4a using either ALAC (Lossless) or AAC (High Quality).
-3. Metadata Integrity: Preserves tags (Artist, Album, Track) and ensures high-resolution artwork is embedded directly into the converted files.
-4. Smart Deduplication: Avoids redundant processing by identifying existing compliant files.
+## Core Features
 
-## What’s New v1.11.4: The Video Upgrade
-The new `--to-video` flag transforms Audiotown from an audio tool into a full-scale Media Library Assistant.
-1. Video "Upgrade" Capabilities
-   1. Format Normalization: Transcodes legacy AVI, RMVB, and MKV into standardized Apple-safe MP4 containers.
-   2. Intelligent Encoding: Uses H.264/AAC or H.265/AAC configurations.
-   3. Smart Remuxing: If the source streams are already compliant, Audiotown performs a "Lightning Fast" remux (copy) instead of a full transcode to preserve 100% quality.
-   4. 10-bit to 8-bit Correction: Automatically handles the "10-bit H.264" problem by transcoding incompatible yuv420p10le streams to standard 8-bit yuv420p for hardware compatibility.
-   5. Legacy Hardware Support: Optimized for maximum compatibility with iPhone 5s and later.
-   6. Subtitle Preservation: Detects and converts compatible subtitle streams to mov_text for native playback on Apple devices.
+1. **Rapid Library Auditing (`stats`)**: Built for scale using multithreaded `ffprobe` scanning (scans ~13,000 audio files in under 60 seconds). Summarizes formats, codecs, storage usage, lossless vs. lossy quality tiers, top artists/albums/genres, embedded artwork, unreadable/corrupt files, and duplicate candidates.
+2. **Lossless & Lossy Audio Migration (`convert`)**: Recursively batch-converts `.flac` files into Apple-friendly `.m4a` using either **ALAC** (Apple Lossless) or **AAC** (`128k`, `256k`, `320k`).
+3. **Metadata & Artwork Integrity**: Preserves tags (Artist, Album, Title, Track, Genre, Date) and keeps embedded artwork — or automatically embeds external folder cover art (`cover`, `folder`, `front`, or `album` in `.jpg`/`.jpeg`/`.png`) when missing.
+4. **Apple-Safe Video Upgrade (`convert --to-video=mp4`)**: Normalizes legacy **AVI**, **RMVB**, and **MKV** videos into standardized Apple-compatible MP4 files (`+faststart`):
+   - **Smart Stream Handling**: Copies already-compliant streams for lightning-fast remuxing, and transcodes incompatible video streams (H.264/HEVC, 10-bit H.264 to 8-bit `yuv420p`, VFR to CFR) and legacy audio streams (AC3, DTS, MP2, RealAudio, etc.) to AAC.
+   - **Subtitle Preservation**: Automatically converts compatible text subtitles (`srt`/`subrip`, `ass`, `ssa`, `webvtt`) to `mov_text` for native Apple playback while skipping incompatible bitmap subtitles.
+   - **Safe Preview Mode**: Supports `--dry-run` for both audio and video conversions without creating output directories or writing media files.
+5. **Structured JSON & Log Exports (`--report-path`)**: Export full `stats.json` / `convert.json`, `run.log`, and `meta.txt` bundles for auditing or bug reports.
 
-2. 🛠 Improved UX
-   1. Polished Terminal Output: Enhanced progress tracking and error reporting.
-   2. Refined CLI Logic: Improved handling of edge cases and path-based batching.
-3. Quck Start
-      ```zsh
-      # audios
-      audiotown convert '/path/to/audio_folder/' --report-path=/another/path/
-      # videos
-      audiotown convert '/path/to/video_folder/' --to-video=mp4
-      ```
 ##  Prefer a Native macOS Experience?
-1. If you want the power of this workflow in a dedicated desktop environment, check out Audiotown Pro. It is a rugged media rescuer designed specifically for the Apple ecosystem.
 
-2. Why use the Pro version?
-   1. _Deep Library Auditing_: Scan your video and audio collections for actionable metrics: health scores, "Direct Play" readiness, codec compliance, and metadata gaps (languages, release years, etc.).
-   2. _Lossless Audio Integrity_: Batch-convert FLAC to Apple-compatible M4A using ALAC (Lossless) or AAC. Includes automated high-res artwork embedding.
-   3. _Legacy Video Recovery_: Seamlessly move AVI, RMVB, MKV, and MP4 files into Apple-safe formats. Features intelligent subtitle handling (including OCR-ready text conversion) to ensure your legacy media actually plays on modern hardware.
-   4. Built for Stamina: Designed to handle thousands of files with the same technical rigor you expect from high-end financial or engineering tools.
+If you want this workflow in a dedicated desktop app, check out **Audiotown Pro** — a rugged media rescuer built specifically for the Apple ecosystem:
 
-3. Get Audiotown Pro on Gumroad
-   1. [Learn more about Audiotown Pro at gumRoad](https://holleratme.gumroad.com/l/dclqyl)
+- **Deep Library Auditing**: Health scores, Direct Play readiness, codec compliance, and metadata gap analysis across audio and video libraries.
+- **Lossless Audio Integrity**: Batch-convert FLAC to Apple-compatible M4A (ALAC or AAC) with automated high-res artwork embedding.
+- **Legacy Video Recovery**: Move AVI, RMVB, MKV, and MP4 files into Apple-safe formats with intelligent subtitle handling.
+- **Built for Stamina**: Engineered for multi-thousand-file libraries.
 
+👉 [Learn more about Audiotown Pro on Gumroad](https://holleratme.gumroad.com/l/dclqyl)
 
-# CLI Commands
-
-1. `audiotown` contains three commands: `check`, `stats` and `convert`. This package requires `ffmepg` installed in the system. 
-   1. To run them, type `auditown check` or `audio stats` or `audio convert`.
-   2. Type `audiotown check` to run `check`. 
-   3. The command checks if `ffmpeg` is installed.
-2. `stats` acts as an executive assisant for audio media management. Personal media library are often messy. This command starts by searching the `folder` recursively and laser focus ONLY on audio files (filtered by file suffix). It then prints out to the terminal a summary report based on what it finds: 
-   1. numbers of songs by formats, by encoder types,
-   2. storage usage details, 
-   3. what top artists, genres, albums are to me ,
-   4. are they lossless or lossy, and 
-   5. detect potential unreadable or corrupt files. 
-3. `stats` can export scanned records into a JSON via `--report-path` flag. Default value is `.` (current directory).
-4. `convert`. It converts all `.flac` files in a folder into lossless (`alac`) or lossy (`aac`) versions. An apple lossless encoded `.m4a` file can be recognized in Apple eco system but not usually for `.flac` files. 
-   1. `--report-path` is available in `convert` too. To run it `audiocheck convert /path/to/flacs --encoder=alac --report-path=.`. The converted will be exported to a new folder `audiotown_export` in the same folder `path/to/flacs`. 
-   2. `convert` also supports `--dry-run` as a tool to preview changes made in a conversion.
-   3. `convert` searches files recursively so I can specify a high-level `folder` like `Media` or `myMediaHub`. Try with one ablum folder first.
-   4. `convert` supports `--bitrate` when the `--encoder=aac` is specified. the default bitrate kbps is `256k`. `128k` and `320k` are the other valid inputs.
-   5. `convert` by default tries to add artwork into files when converting. It searches for `cover.jpg` or `library.jpg` at the root of the folder. if the source file does not contain an artwork, the command attempts to find such file and embed it into the output whenever possible.
-5. `convert` now supports a new video transcode flag `--to-video=mp4`. It tranforms the old AVI files into Apple ready MP4. Output files will be saved under a new subfolder named `audiotown_exported`.
-
+---
 
 ## Demos
-- ![flac to m4a](https://raw.githubusercontent.com/zjgcainiao/audiotown/main/docs/demo_convert.png)
-- ![stats demo](https://raw.githubusercontent.com/zjgcainiao/audiotown/main/docs/demo_stat.png)
-- ![avi upgrade to apple safe mp4 demo](docs/avi-rmvb-convert.png)
 
-# Installation
-1. Ensure I have [FFmpeg](https://ffmpeg.org/download.html) installed on the system. It is the powerhouse that does the conversion and other heavy work like probing `ffprobe`. Will need it installed and working. MacOS users can install it via [homebrew](https://formulae.brew.sh/formula/ffmpeg): `brew install ffmpeg`.
-2. ![Version](https://img.shields.io/pypi/v/audiotown) ![Python](https://img.shields.io/pypi/pyversions/audiotown) >=3.10. 
-3. Requires `click` and `wcwidth` libaries.
+- **FLAC to M4A Conversion**
+  ![FLAC to M4A demo](https://raw.githubusercontent.com/zjgcainiao/audiotown/main/docs/demo_convert.png)
+- **Library Stats Dashboard**
+  ![Stats dashboard demo](https://raw.githubusercontent.com/zjgcainiao/audiotown/main/docs/demo_stat.png)
+- **Legacy Video Upgrade to Apple-Safe MP4**
+  ![AVI/RMVB upgrade to Apple-safe MP4 demo](https://raw.githubusercontent.com/zjgcainiao/audiotown/main/docs/avi-rmvb-convert.png)
+
+---
+
+## Installation
+
+### Prerequisites
+
+1. **Python 3.13+** (`requires-python = ">=3.13"`).
+2. **[FFmpeg](https://ffmpeg.org/download.html)** (including `ffmpeg` and `ffprobe`) available on your `PATH`.
+   - On macOS with [Homebrew](https://formulae.brew.sh/formula/ffmpeg):
+     ```zsh
+     brew install ffmpeg
+     ```
+
+### Install via pip
 
 ```zsh
-# [optional but recommended] set up a virutal env named `my_env`.
+# Optional (recommended): create and activate a virtual environment
 python3 -m venv my_env
 source my_env/bin/activate
-# check python version 3.10+
-python --version 
 
-# udpate pip
+# Verify Python 3.13+
+python --version
+
+# Install audiotown
 pip install --upgrade pip
-
 pip install audiotown
 
-# help
-audiotown
+# Verify installation and FFmpeg setup
+audiotown --version
+audiotown check
 ```
-# 🛠 Usage
+
+---
+
+## Usage
 
 ```txt
 Usage: audiotown [OPTIONS] COMMAND [ARGS]...
+
 Options:
   --version   Show the version and exit.
   -h, --help  Show this message and exit.
 
 Commands:
   check    Verify that FFmpeg and dependencies are correctly installed.
-  convert  Convert FLACs in FOLDER to Apple-friendly formats.
+  convert  Convert FLAC audio or legacy video files in FOLDER to Apple-friendly formats.
   stats    Stats Dashboard & Insight tool.
 ```
 
-## Examples
-
-1. The simplest way to use `AudioTown` is to run it in a folder containing FLAC files: `audiotown convert /path/to/album/folder --codec=alac --report-path=/path/to/report/folder --dry-run`. The search is recursive.\[=po-iu9o0[]\
-2. . the output files from `audio convert` are under the subfolder `audiotown_export/` within `/path/to/album/folder`.
-3. The `/path/to/report/folder` can be `.` or any specified directories.
-4. use `--dry-run` to preview any perceived changes.
-5. The `convert` takes only `flac` files. It supports: `flac --> alac` or `flac --> aac`.
-   1. `--bitrate` can be specified for `flac --> aac` (default: `256k`)
+### Quick Start
 
 ```zsh
-# 1. show additional help 
-audiotown
-audiotown -h
-audiotown --help
-
-# 2. check ffmpeg installation
+# 1. Verify FFmpeg and FFprobe are installed
 audiotown check
 
-# 3. show stats of a media folder 
-cd /path/to/media/folder
-audiotown stats . 
-# alternatively 
-audiotown stats  /path/to/media/folder
-audiotown stats  /path/to/media/folder --report-path=.
+# 2. Audit an audio folder (recursive)
+audiotown stats /path/to/media/folder
 
-# enable duplicating searching
-audiotown stats  /path/to/media/folder --find-duplicate --report-path=. 
+# 3. Audit with duplicate detection and JSON/log report export
+audiotown stats /path/to/media/folder --find-duplicate --report-path=.
 
-# 4. convert all flac files  to alac (default) or aac based formats. logging is controlled by `--report-path`
-# . means current directory
-audiotown convert . --report-path=.
-audiotown convert . --codec=alac --report-path=. --dry-run
-audiotown convert . --codec=aac --bitrate=256k --report-path=. --dry-run
+# 4. Preview FLAC -> ALAC conversion without writing files
+audiotown convert /path/to/album_folder --codec=alac --dry-run
 
+# 5. Convert FLAC -> ALAC (default) or AAC and export logs
+audiotown convert /path/to/album_folder --codec=alac --report-path=.
+audiotown convert /path/to/album_folder --codec=aac --bitrate=256k --report-path=.
 
-# 5. video upgrade. source formats: AVI, RMVB
-audiotown convert '/my/path/to/video_folder/' --to-video=mp4 --report-path
+# 6. Upgrade legacy videos (AVI, RMVB, MKV) to Apple-safe MP4
+audiotown convert /path/to/video_folder --to-video=mp4 --dry-run
+audiotown convert /path/to/video_folder --to-video=mp4 --report-path=.
 ```
 
-## Advanced Options
+### Output Locations
 
-1. overview
+- **Converted Media**: Written under `<FOLDER>/audiotown_export/`, preserving the original subfolder hierarchy. Existing files inside `audiotown_export/` are automatically excluded from subsequent scans.
+- **Reports (`--report-path=<DIR>`)**: Written under `<DIR>/audiotown_report/convert/` (with `convert.json`, `run.log`, `meta.txt`) or `<DIR>/audiotown_report/stats/` (with `stats.json`, `run.log`, `meta.txt`).
 
-  |Option|	Description|	Default|
-  |:---|:---|---:|
-  |`--codec`|	alac or aac. used with `convert`. |alac|
-  |`--bitrate`|	Bitrate for AAC (128k, 256k, 320k). only useful when `--codec=aac`|	256k|
-  |`--dry-run`|	Preview conversion without writing files. used with `convert`	|disabled|
-  |`--find-duplicate`| finds potential duplicate files by parallel comparisions via `arist`, `title` and `file_name`.|
-|disabled|
-  |`--report-path`|	generates a full log, including a json. work with both `convert` and `stats`.	|disabled|
+---
 
-2. Examples
-   1. Run a preview to see what would be converted:
+## Command Options
 
-    ```zsh
-    # preview the conversion that will be done to any flac files in `AlbumFolder`. 
-    audiotown convert ./AlbumFolder --dry-run
-    ```
+| Option | Command(s) | Description | Default |
+| :--- | :--- | :--- | :--- |
+| `--codec` | `convert` | Output audio codec: `alac` (lossless) or `aac` (lossy). | `alac` |
+| `--bitrate` | `convert` | Target AAC bitrate: `128k`, `256k`, or `320k`. Ignored when `--codec=alac`. | `256k` (for AAC) |
+| `--to-video` | `convert` | Enable legacy video conversion (AVI, RMVB, MKV) to Apple-safe `mp4`. | Disabled |
+| `--dry-run` | `convert` | Preview audio or video conversions without writing output files or directories. | Disabled |
+| `--find-duplicate` | `stats` | Detect potential duplicate audio files by normalized metadata fingerprint (`artist` + `title`) or filename stem, estimating reclaimable storage. | Disabled |
+| `--report-path` | `convert`, `stats` | Directory where detailed JSON reports (`convert.json` / `stats.json`), `run.log`, and `meta.txt` are exported (e.g. `--report-path=.`). | Disabled |
 
-   2. use `codec` and `--bitrate`. It means the desired codec used for the output. 
-  
-    ```zsh
-    audiotown convert . --codec=alac 
-    audiotown convert . --codec=aac --bitrate=256k 
-    audiotown convert . --codec=aac --bitrate=128k 
-    ```
+### More Examples
 
-   3. It does not make sense to specify `bitrate` for lossless `alac` so `bitrate` will be ignored.
+```zsh
+# Preview FLAC conversion in ./AlbumFolder
+audiotown convert ./AlbumFolder --dry-run
 
-    ```zsh
-    cd /my/media/folder
-    audiotown convert . --codec=alac --bitrate=128k 
-    ```
-   4. find duplicates. the command looks at the metadata like aritst, title, file size and file name. it tries to find a unique key to create duplicate groups/sets.
+# Convert FLAC to lossless ALAC (bitrate is ignored if passed)
+audiotown convert . --codec=alac
 
-    ```zsh
-    cd /my/media/folder
-    audiotown stats . --find-duplicate
-    ```
-    5. video transcoding
-      ```zsh
-      ```
-## 🤝 Contributing
+# Convert FLAC to AAC at 320k
+audiotown convert . --codec=aac --bitrate=320k
 
-`Audiotown` is a labor of love built to handle my own 100GB+ library. If you find a file that crashes the scan, or if you have an idea to make the Apple-conversion even smoother, I’d love your input!
+# Find duplicate songs in the current folder
+audiotown stats . --find-duplicate
 
-### How to Help:
-* **Report Bugs:** Open an [Issue](https://github.com/zjgcainiao/audiotown/issues) if a specific audio format causes a hiccup. Please include the output of your `meta.txt`!
-* **Feature Requests:** Want a specific target bitrate or a new "Theme" for the progress bar? Let me know in the Issues.
-* **Code:** Pull Requests are welcome! 
-    1. Fork the repo.
-    2. Create a feature branch (`git checkout -b feature/AmazingFeature`).
-    3. Commit your changes.
-    4. Push to the branch and open a PR.
+# Upgrade AVI, RMVB, and MKV videos to Apple-safe MP4 with report output
+audiotown convert ./Videos --to-video=mp4 --report-path=.
+```
 
-# LICENSE
+---
+
+## Contributing
+
+`Audiotown` is built and battle-tested on a 100GB+ personal media library. Bug reports, edge-case media samples, and pull requests are welcome!
+
+- **Report Bugs**: Open an [Issue](https://github.com/zjgcainiao/audiotown/issues) and include your `meta.txt` and `run.log` (generated via `--report-path=.`).
+- **Feature Requests**: Suggest new formats, bitrate tiers, or reporting improvements in Issues.
+- **Pull Requests**:
+  1. Fork the repository.
+  2. Create a feature branch (`git checkout -b feature/my-improvement`).
+  3. Run the test suite (`PYTHONPATH=src python3 -m unittest discover -v -b`).
+  4. Commit your changes and open a Pull Request.
+
+## License
+
 Licensed under the [MIT License](https://raw.githubusercontent.com/zjgcainiao/audiotown/main/LICENSE).

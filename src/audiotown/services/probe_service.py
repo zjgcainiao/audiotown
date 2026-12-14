@@ -145,9 +145,7 @@ class ProbeService:
         )
         if audio_stream is None:
             msg = "No audio stream found"
-            logger.log(
-                msg,
-            )
+            self.logger.log(msg)
             is_readable = False
             return AudioRecord(file_path=file_path, is_readable=False, error=msg)
         try:
@@ -192,7 +190,15 @@ class ProbeService:
                 audio_stream.get("bits_per_raw_sample", 0)
                 or audio_stream.get("bits_per_sample", 0)
             )
-            channels = int(audio_stream.get("channels", 0))
+            channels = int(audio_stream.get("channels", 0) or 0)
+
+            if sample_rate <= 0 or channels <= 0:
+                return AudioRecord(
+                    file_path=file_path,
+                    audio_format=AudioFormat.from_suffix(suffix),
+                    is_readable=False,
+                    error="Invalid or corrupt audio stream (missing sample rate or channels).",
+                )
 
             s_rate = (
                 f"{int(audio_stream.get('sample_rate', 0)) // 1000}kHz"
@@ -210,12 +216,13 @@ class ProbeService:
             bitrate_bps = audio_stream.get("bit_rate", 0) or format_data.get(
                 "bit_rate", 0
             )
-            artist_name, album_name, title_name, genre_name, year_name, track_name = (
+            artist_name, album_name, title_name, genre_name, year_name, track_val, track_name_fallback = (
                 _cleanse_fields(
                     format_tags,
-                    ["artist", "album", "title", "genre", "date", "track_name"],
+                    ["artist", "album", "title", "genre", "date", "track", "track_name"],
                 )
             )
+            track_name = track_val or track_name_fallback
             if artist_name is not None and title_name is not None:
                 fingerprint = str(artist_name.casefold() + "_" + title_name.casefold())
             else:
@@ -411,13 +418,25 @@ class ProbeService:
                 str(disposition.get("attached_pic")).strip() == "1"
             )
             if codec_type == CodecType.VIDEO and not is_attached_pic:
+                raw_is_avc = stream.get("is_avc", None)
+                if isinstance(raw_is_avc, bool):
+                    parsed_is_avc: bool | None = raw_is_avc
+                elif isinstance(raw_is_avc, str):
+                    lowered_avc = raw_is_avc.strip().lower()
+                    parsed_is_avc = (
+                        True if lowered_avc in {"true", "1"}
+                        else False if lowered_avc in {"false", "0"}
+                        else None
+                    )
+                else:
+                    parsed_is_avc = None
                 video_specs.append(
                     VideoStreamSpec(
                         stream_index=safe_cast(stream.get("index", None), int),
                         width=safe_cast(stream.get("width", None), int),
                         height=safe_cast(stream.get("height", None), int),
                         coded_width=safe_cast(stream.get("coded_width", None), int),
-                        coded_height=safe_cast(stream.get("codec_height", None), int),
+                        coded_height=safe_cast(stream.get("coded_height", None), int),
                         codec_tag_string=safe_cast(stream.get("codec_tag_string"), str),
                         pix_fmt=PixelFormat.from_raw(stream.get("pix_fmt", None)),
                         bit_rate=safe_cast(stream.get("bit_rate"), int) or None,
@@ -432,9 +451,9 @@ class ProbeService:
                         color_space=stream.get("color_space", None),
                         color_range=stream.get("color_range", None),
                         chroma_location=stream.get("chroma_location", None),
-                        has_b_frame=safe_cast(stream.get("has_b_frame", None), int),
+                        has_b_frame=safe_cast(stream.get("has_b_frames", None), int),
                         view_ids_available=stream.get("view_ids_available", None),
-                        view_pos_available=stream.get("view_ids_available", None),
+                        view_pos_available=stream.get("view_pos_available", None),
                         field_order=stream.get("field_order", None),
                         sample_aspect_ratio=stream.get("sample_aspect_ratio", None),
                         display_aspect_ratio=stream.get("display_aspect_ratio", None),
@@ -443,7 +462,7 @@ class ProbeService:
                         is_default=bool(
                             stream.get("disposition", {}).get("default", 0)
                         ),
-                        is_avc=stream.get("is_avc", None),
+                        is_avc=parsed_is_avc,
                     )
                 )
             elif codec_type == CodecType.AUDIO:
@@ -453,7 +472,7 @@ class ProbeService:
                         sample_rate=safe_cast(stream.get("sample_rate"), int),
                         sample_fmt=stream.get("sample_fmt", None),
                         profile=stream.get("profile", None),
-                        dmix_mode=stream.get("dix_mode", None),
+                        dmix_mode=stream.get("dmix_mode", None),
                         bits_per_sample=safe_cast(
                             stream.get("bits_per_raw_sample")
                             or stream.get("bits_per_sample"),
@@ -481,7 +500,7 @@ class ProbeService:
                             stream.get("disposition", {}).get("default", 0)
                         ),
                         is_forced=bool(stream.get("disposition", {}).get("forced", 0)),
-                        title=stream.get("disposition", {}).get("title", None),
+                        title=stream.get("tags", {}).get("title", None),
                         raw_tags=stream.get("tags", None),
                     )
                 )
@@ -522,7 +541,7 @@ class ProbeService:
                     )
                 )
 
-        if not video_streams:
+        if not video_specs:
             return VideoRecord(
                 file=video_file,
                 is_readable=False,

@@ -159,6 +159,21 @@ class VideoStreamSpec:
             return True
         return False
     
+    @staticmethod
+    def _parse_fps_float(fps: str | None) -> float | None:
+        if not fps:
+            return None
+        try:
+            if "/" in fps:
+                num, den = fps.split("/", 1)
+                den_val = float(den)
+                if den_val == 0:
+                    return None
+                return float(num) / den_val
+            return float(fps)
+        except (ValueError, ZeroDivisionError):
+            return None
+
     @property
     def is_vfr(self) -> bool:
         # Fixed logic: If they don't match, it's Variable Frame Rate
@@ -166,14 +181,12 @@ class VideoStreamSpec:
             return False
         if self.r_frame_rate == self.avg_frame_rate:
             return False
-        try: 
-            division = float(self.r_frame_rate) / float(self.avg_frame_rate)
-            if 0.99 < division <1.01:
-                return False
-            else: 
-                return True
-        except Exception:
+        r_val = self._parse_fps_float(self.r_frame_rate)
+        avg_val = self._parse_fps_float(self.avg_frame_rate)
+        if r_val is None or avg_val is None or avg_val <= 0:
             return False
+        ratio = r_val / avg_val
+        return not (0.99 < ratio < 1.01)
 
    
     
@@ -223,7 +236,7 @@ class VideoStreamSpec:
         """
         if not self.height:
             return False
-        aspect_ratio = safe_cast(self.width, int) or 0 / self.height
+        aspect_ratio = (safe_cast(self.width, int) or 0) / self.height
         return aspect_ratio >= threshold
     
     @property

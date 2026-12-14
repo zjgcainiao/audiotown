@@ -130,11 +130,10 @@ def cli_runner(ctx: click.Context):
 
     divs_lvl1 = app_ctx.app_config.divs_lvl1
 
-    logger.stream(f"{divs_lvl1} Audiotown CLI Starting {divs_lvl1}", bold=True)
+    app_ctx.logger.stream(f"{divs_lvl1} Audiotown CLI Starting {divs_lvl1}", bold=True)
     ffmpeg_path, ffprobe_path = ensure_ffmpeg()
 
     app_ctx.ff_config = FFmpegConfig(ffmpeg_path, ffprobe_path)
-    # ctx.obj = app_ctx
 
 
 @cli_runner.result_callback()
@@ -142,19 +141,18 @@ def cli_runner(ctx: click.Context):
 def process_result(ctx: click.Context, result, **kwargs):
     # 2. TEARDOWN: This runs AFTER the subcommand finishes
     app_context = AppContext.get_app_ctx(ctx)
+    session_logger = app_context.logger
     start_time = app_context.start_time
-    divs_lvl1 = app_context.app_config.divs_lvl1
-    # logger.stream(f'Debug. In result_callback(), app_context.dry_run: {app_context.dry_run}\n')
     if start_time:
         run_time = time.perf_counter() - start_time
         app_context.run_time = run_time
-        logger.stream(f"Run time: {run_time:.1f} s\n")
+        session_logger.stream(f"Run time: {run_time:.1f} s\n")
     if app_context.report_path is None:
-        logger.stream("Use '--report-path' flag to export a full set of logs.")
+        session_logger.stream("Use '--report-path' flag to export a full set of logs.")
 
-    logger.stream(f"Type 'audiotown' for help.")
+    session_logger.stream(f"Type 'audiotown' for help.")
     section_line = div_section_line("End of Audiotown CLI", 1)
-    logger.stream(f"{section_line}", bold=True)
+    session_logger.stream(f"{section_line}", bold=True)
 
 
 # ----------------
@@ -171,7 +169,7 @@ def process_result(ctx: click.Context, result, **kwargs):
 )
 @click.option(
     "--bitrate",
-    type=click.Choice(BitrateTier.supported_bitrates(), case_sensitive=False),
+    type=click.Choice(sorted(BitrateTier.supported_bitrates()), case_sensitive=False),
     default=None,
     # show_default=True,
     help="Target bitrate for AAC. (Ignored for ALAC)",
@@ -183,16 +181,16 @@ def process_result(ctx: click.Context, result, **kwargs):
     "report_path",
     type=click.Path(file_okay=False, dir_okay=True, writable=True, path_type=Path),
     default=None,
-    help="A folder where a set of detailed logs will be generated. If no path provided, defaults to the source folder.",
+    help="Directory where detailed logs and JSON reports will be generated (e.g. '.').",
 )
 @click.option(
     "--to-video",
     "to_video",
-    type=click.Choice([VideoContainer.MP4.name.lower()], case_sensitive=True),
+    type=click.Choice([VideoContainer.MP4.name.lower()], case_sensitive=False),
     is_flag=False,
     flag_value=VideoContainer.MP4.name.lower(),
     default=None,
-    help="A folder where a set of detailed logs will be generated. If no path provided, defaults to the source folder.",
+    help="Convert legacy video files (AVI, RMVB, MKV) to Apple-safe MP4.",
 )
 def convert_cmd(
     ctx: click.Context,
@@ -203,11 +201,7 @@ def convert_cmd(
     bitrate: str,
     to_video: Optional[str],
 ) -> None:
-    """Convert FLACs in FOLDER to Apple-friendly formats.
-    # Logic:
-    # 1. codec is 'alac' -> ignore bitrate.
-    # 2. codec is 'aac' -> apply bitrate to ffmpeg command.
-    """
+    """Convert FLAC audio or legacy video files in FOLDER to Apple-friendly formats."""
     # validation resources: ffmpeg
     # app_context = AppContext.get_app_ctx(ctx)
     app_context = AppContext.get_app_ctx(ctx)
@@ -225,7 +219,7 @@ def convert_cmd(
     ]
     search_codecs = [item.codec_name for item in search_formats]
     search_exts = [item.ext for item in search_formats]
-    if not app_context and not app_context.ff_config.ffmpeg_path:
+    if not app_context.ff_config.ffmpeg_path:
         logger.stream(
             "Error: ffmpeg/ffprobe not detected on system path.", fg="red", err=True
         )
@@ -239,9 +233,10 @@ def convert_cmd(
         abort("Missing a directory. you MUST enter one.")
     folder = folder.resolve()
     output_base = Path(folder / f"audiotown_export")
+    effective_bitrate: Optional[str] = None
     if to_video is None:
         target = AudioFormat.from_codec(codec) if codec else AudioFormat.ALAC
-            # Detect if the user EXPLICITLY provided a bitrate
+        # Detect if the user EXPLICITLY provided a bitrate
         is_user_provided_bitrate = bitrate is not None
 
         # 2. Assign the actual working bitrate (Fallback to MEDIUM if None)
@@ -257,16 +252,17 @@ def convert_cmd(
             # click.Choice already validated this for us!
             s_bitrate = f"(bitrate_kbps: {effective_bitrate})"
 
+        search_codecs_str = " ".join(search_codecs)
         logger.stream(
-            f"  {f"source format":<16} : {" ".join(search_codecs):<{len(search_codecs)}} "
+            f"  {'source format':<16} : {search_codecs_str}"
         )
-        logger.stream(f"  {f"output format":<16} : {codec:<{len(codec)+1}} {s_bitrate}")
+        logger.stream(f"  {'output format':<16} : {codec:<{len(codec)+1}} {s_bitrate}")
         if (
             isinstance(target, AudioFormat)
             and target.is_lossless
             and is_user_provided_bitrate
         ):
-            logger.stream("Ignore bitrate for loss less conversion.", fg="yellow")
+            logger.stream("Ignore bitrate for lossless conversion.", fg="yellow")
     else:
         container = to_video.upper().strip()
         if container in VideoContainer.__members__:
@@ -276,24 +272,26 @@ def convert_cmd(
     if target is None:
         raise click.BadParameter(f"Unsupported video format: {to_video}")
 
-
-    # ONLY show warning if it's lossless AND the user specifically typed --bitrate
-
-    # 1. Find files
+    # 1. Find files (skip anything already inside output_base)
     files = []
     scan_service = app_context.get_scan_service()
     if to_video is not None:
-        files = list(scan_service.get_video_files(folder, [VideoContainer.AVI,VideoContainer.RMVB]))
+        raw_files = scan_service.get_video_files(
+            folder, [VideoContainer.AVI, VideoContainer.RMVB, VideoContainer.MKV]
+        )
     else:
-        files = list(scan_service.get_audio_files(folder, search_formats))
+        raw_files = scan_service.get_audio_files(folder, search_formats)
+    resolved_output_base = output_base.resolve()
+    files = [
+        f for f in raw_files
+        if not f.resolve().is_relative_to(resolved_output_base)
+    ]
     total = len(files)
     if not total:
         logger.stream("No file found.", fg="yellow")
         return
     else:
         logger.stream(f"{total} Found...", fg="cyan")
-
-    # conv_report = ConversionReport()
 
     # internal_helper
     def _computer_output_path(file_path: Path) -> Path:
@@ -305,20 +303,19 @@ def convert_cmd(
 
     conv_tasks: List[ConversionTask] = []
 
-    # 1. Identify all unique folders needed
-    required_dirs = {_computer_output_path(f).parent for f in files}
+    # 1. Identify all unique folders needed and create them unless dry-run
+    if not app_context.dry_run:
+        required_dirs = {_computer_output_path(f).parent for f in files}
+        for d in required_dirs:
+            d.mkdir(parents=True, exist_ok=True)
 
-    # 2. Create them once
-    for d in required_dirs:
-        d.mkdir(parents=True, exist_ok=True)
-
-    # 3. Now the loop only focuses on building Tasks
+    # 2. Build conversion tasks
     conv_tasks = [
         ConversionTask(
             file_path=f,
             target=target,
             output_path=_computer_output_path(f),
-            bitrate=bitrate,
+            bitrate=effective_bitrate,
         )
         for f in files
     ]
@@ -395,7 +392,7 @@ def convert_cmd(
 @click.option(
     "--report-path",
     type=click.Path(path_type=Path),
-    help="Generate logs/JSON. Defaults to current directory if no path given.",
+    help="Directory where detailed logs and stats.json will be exported (e.g. '.').",
 )
 @click.option(
     "--find-duplicate",
@@ -418,10 +415,10 @@ def stats_cmd(
     app_context = AppContext.get_app_ctx(ctx)
     app_context.report_path = report_path
     app_context.cmd_name = SubcommandName.STATS
-    # if not app_context.ff_config:
-    #     abort(f"Exited unexpected. system depenendecies missing.")
-    tops = app_context.app_config.TOPS or 5
-    lvl2_blocks = app_context.app_config.divs_lvl2  # div_blocks(5, "- ")
+    logger = app_context.logger
+    cfg = app_context.app_config
+    tops = cfg.TOPS or 5
+    lvl2_blocks = cfg.divs_lvl2  # div_blocks(5, "- ")
 
     # Helper for sorting: Sort by count (desc) then name (asc)
     def sort_logic(item: Tuple[str, Union[TypeSummary, DuplicateGroup]]):
@@ -449,9 +446,7 @@ def stats_cmd(
     logger.stream(
         f"Scanning audio files ending in one of the ({supported_str}) in {folder.resolve().stem}..."
     )
-    probe_service = app_context.get_probe_service()
-    # probe_service = ProbeService(app_context.ff_config.require_ffprobe())
-    scan_service = ScanService(probe_service=probe_service)
+    scan_service = app_context.get_scan_service()
     all_files = list(scan_service.get_audio_files(folder))
 
     # logger.stream(f"scan_service: {scan_service}", fg="red")
@@ -556,7 +551,7 @@ def stats_cmd(
         bloated_str = ""
 
     # logger.stream("\n")
-    if safe_division(100 * stats.total_readable, stats.total_files) or 0 > 0.95:
+    if stats.total_files > 0 and (safe_division(stats.total_readable, stats.total_files) or 0.0) >= 0.95:
         comment_str = "Your media library looks healthy. Majority of your records are readable and in good conditions."
         logger.stream(f"{comment_str}\n", bold=True, fg="green")
     else:
@@ -656,7 +651,7 @@ def stats_cmd(
         )
         for genre, data in sorted_genres[:tops]:
             count = data.count
-            logger.stream(f"  {genre:<{label_width}}: {count:>7,}")
+            logger.stream(f"  {ljust_display(genre, label_width)}: {count:>7,}")
         logger.stream(
             f"  {ljust_display(sub_total_name, label_width)}: {len(stats.by_genre):>7,}\n",
             dim=True,
@@ -720,11 +715,12 @@ def stats_cmd(
         total_waste_bytes = 0
 
         if sorted_fps:
+            total_dup_groups = len(sorted_fps)
             for _, data in sorted_fps:
                 total_waste_bytes += data.waste_size
-            sorted_fps = sorted_fps[: min(app_config.TOPS, len(sorted_fps))]
+            sorted_fps = sorted_fps[: min(tops, len(sorted_fps))]
             logger.stream(
-                f"Top {min(app_config.TOPS,len(sorted_fps))} Possible Duplicate Groups (by file count):",
+                f"Top {min(tops, len(sorted_fps))} Possible Duplicate Groups (by file count):",
                 fg="cyan",
             )
             for dp_key, data in sorted_fps:
@@ -742,9 +738,9 @@ def stats_cmd(
                     )
                 else:
                     sorted_recs = recs
-                selected = min(app_config.TOPS, len(sorted_recs))
+                selected = min(tops, len(sorted_recs))
                 sorted_recs = sorted_recs[:selected]
-                size_mb = data.size_bytes / app_config.MEGA_BYTES
+                size_mb = data.size_bytes / cfg.MEGA_BYTES
                 size_str = (
                     f"{size_mb/1024:.1f} GB" if size_mb > 1024 else f"{size_mb:.1f} MB"
                 )
@@ -757,8 +753,6 @@ def stats_cmd(
                     ]
                     fname_str = ", ".join(strs)
 
-                if not fname_str:
-                    fname_str = fname_str
                 logger.stream(
                     f"  {ljust_display(dp_key.title(),label_width)} : {data.count:>6,} ({size_str:>8}) "
                 )
@@ -768,11 +762,11 @@ def stats_cmd(
                 )
 
             logger.stream(
-                f"  {ljust_display(sub_total_name, label_width)} : {len(sorted_fps):>6,}\n",
+                f"  {ljust_display(sub_total_name, label_width)} : {total_dup_groups:>6,}\n",
                 dim=True,
             )
             logger.stream(
-                f"  {ljust_display('total size to save ', label_width)} : {(total_waste_bytes/1024**3):>6,.1f}\n",
+                f"  {ljust_display('total size to save ', label_width)} : {size_string(total_waste_bytes)}\n",
                 dim=True,
             )
 
@@ -783,7 +777,7 @@ def stats_cmd(
         final_dir = Path(report_path / app_context.app_config.REPORT_DIR_NAME / "stats")
 
         final_dir.mkdir(parents=True, exist_ok=True)
-        generate_report_for_stats(final_dir, folder, stats)
+        generate_report_for_stats(final_dir, folder, stats, session_logger=logger)
     logger.stream(f"{lvl2_blocks} End of Stats {lvl2_blocks} ")
 
 

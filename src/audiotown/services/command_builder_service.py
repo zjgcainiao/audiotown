@@ -92,41 +92,28 @@ class CommandBuilderService:
         
         # MediaAction.Transcode
         else:
-            if any([not decision.audio_stream_decisions, not decision.video_stream_decisions]):
-                return argv
+            mapped_video_decisions = [
+                v for v in decision.video_stream_decisions if v.mode != StreamDecision.DROP
+            ]
+            mapped_audio_decisions = [
+                a for a in decision.audio_stream_decisions if a.mode != StreamDecision.DROP
+            ]
+            if not mapped_video_decisions:
+                return []
 
-            for v_out_idx, v_decision in enumerate(decision.video_stream_decisions):
+            for v_out_idx, v_decision in enumerate(mapped_video_decisions):
                 argv.extend(["-map", f"0:{v_decision.stream_index}"])
                 if v_decision.mode == StreamDecision.COPY:
                     argv.extend([f"-c:v:{v_out_idx}", StreamDecision.COPY.value])
-
-                    # if v_decision.encoder == VideoEncoder.LIBX264:
-                    #     argv.extend([f"-tag:v:{v_out_idx}", "avc1"])
-                    # if v_decision.encoder == VideoEncoder.LIBX265:
-                    #     argv.extend([f"-tag:v:{v_out_idx}", "hvc1"])
                 elif v_decision.mode == StreamDecision.TRANSCODE:
                     if v_decision.encoder is None:
                         continue
-                    # argv.extend([f"-c:v:{v_out_idx}", v_decision.encoder.value if v_decision.encoder is not None else VideoEncoder.LIBX265.value])
                     argv.extend([f"-c:v:{v_out_idx}", v_decision.encoder.value])
 
                     if v_decision.encoder == VideoEncoder.LIBX264:
-                        # argv.extend([
-                        #     f"-crf:v:{v_out_idx}", "20",
-                        #     f"-preset:v:{v_out_idx}", "medium",
-                        #     f"-profile:v:{v_out_idx}", "high",
-                        #     f"-level:v:{v_out_idx}", "4.1",
-                        #     f"-pix_fmt:v:{v_out_idx}", "yuv420p",
-                        # ])
                         argv.extend(self._build_libx264_quality_args(decision=decision,v_decision=v_decision))
                     elif v_decision.encoder == VideoEncoder.LIBX265:
                         argv.extend(self._build_libx265_quality_args(decision=decision,v_decision=v_decision))
-                        # argv.extend([
-                        #     f"-crf:v:{v_out_idx}", decision.speed_profile.value if decision.speed_profile is not None else str(20),
-                        #     f"-preset:v:{v_out_idx}", "medium",
-                        #     f"-pix_fmt:v:{v_out_idx}", v_decision.pixel_format if v_decision.pixel_format is not None else PixelFormat.YUV420P10LE,   # or yuv420p10le"
-                        # ])
-                    # if v_decision has other than libx265 or libx264
                     else:
                         raise TypeError(f"Unsupported video codec is specified: {v_decision.codec}")
 
@@ -136,15 +123,18 @@ class CommandBuilderService:
                         f"-r:v:{v_out_idx}", v_decision.target_frame_rate,
                     ])
                 if v_decision is not None and v_decision.tag is not None:
-                    argv.extend([f"-tag:v", v_decision.tag])
-             
-            for audio_out_idx, au_decision in enumerate(decision.audio_stream_decisions):
+                    argv.extend([f"-tag:v:{v_out_idx}", v_decision.tag])
+
+            for audio_out_idx, au_decision in enumerate(mapped_audio_decisions):
                 argv.extend(["-map", f"0:{au_decision.stream_index}"])
 
                 if au_decision.mode == StreamDecision.COPY:
                     argv.extend([f"-c:a:{audio_out_idx}", StreamDecision.COPY.value])
                 elif au_decision.mode == StreamDecision.TRANSCODE:
-                    argv.extend([f"-c:a:{audio_out_idx}", au_decision.audio_format.codec_name if au_decision.audio_format is not None else AudioFormat.ALAC.codec_name])
+                    argv.extend([
+                        f"-c:a:{audio_out_idx}",
+                        au_decision.audio_format.encoder if au_decision.audio_format is not None else AudioFormat.AAC.encoder,
+                    ])
                     if au_decision.bitrate:
                         argv.extend([f"-b:a:{audio_out_idx}", au_decision.bitrate])
 
@@ -269,7 +259,7 @@ class CommandBuilderService:
         english_indexes = [
             i
             for i, s in enumerate(streams)
-            if self._normalize_lang(getattr(s, "language", None)) == "eng"
+            if self._normalize_lang(getattr(s, "lang", None) or getattr(s, "language", None)) == "eng"
         ]
 
         if not english_indexes:
@@ -299,9 +289,10 @@ class CommandBuilderService:
         if default_output_index is None:
             return args
         
-        # That clears disposition flags for every output audio/subtitle stream of that type.
+        # Clear disposition flags on non-default streams and mark the chosen default.
         for out_idx in range(stream_count):
-            args += [f"-disposition:{stream_type}:{out_idx}", "0"]
+            if out_idx != default_output_index:
+                args += [f"-disposition:{stream_type}:{out_idx}", "0"]
 
         args += [f"-disposition:{stream_type}:{default_output_index}", "default"]
         return args
@@ -325,7 +316,7 @@ class CommandBuilderService:
         english_output_indexes = english_output_indexes or set()
 
         for out_idx, stream in enumerate(streams):
-            original_lang = getattr(stream, "language", None)
+            original_lang = getattr(stream, "lang", None) or getattr(stream, "language", None)
             normalized_lang = self._normalize_lang(original_lang)
 
             # Gentle mode: keep any existing language tag
@@ -359,9 +350,24 @@ class CommandBuilderService:
         decision: PolicyDecision,
     ) -> list[str]:
         args: list[str] = []
-        # Audio default preference
-        output_audio_streams = video_record.audio_streams
-        output_subtitle_streams = [sub for sub in video_record.subtitle_streams if sub.is_mp4_text_compatible]
+        # Audio default preference (aligned with mapped output streams)
+        if decision.action not in (MediaAction.SKIP, MediaAction.REMUX) and decision.audio_stream_decisions:
+            mapped_audio_indexes = {
+                a.stream_index
+                for a in decision.audio_stream_decisions
+                if a.mode != StreamDecision.DROP
+            }
+            output_audio_streams = [
+                s for s in video_record.audio_streams if s.stream_index in mapped_audio_indexes
+            ]
+        else:
+            output_audio_streams = video_record.audio_streams
+
+        output_subtitle_streams = (
+            [sub for sub in video_record.subtitle_streams if sub.is_mp4_text_compatible]
+            if decision.subtitle_mode == SubtitleMode.MOV_TEXT
+            else []
+        )
 
         if decision.prefer_english_audio_default:
             preferred_audio_idx = self._find_preferred_english_stream(

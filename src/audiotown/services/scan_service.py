@@ -31,7 +31,7 @@ class ScanService:
         """
         if directory.is_file():
             # Using the logger we built to keep the UI consistent
-            logger.stream(
+            self.logger.stream(
                 "Provided path is a file; scanning the parent directory instead.",
                 fg="yellow",
             )
@@ -45,9 +45,7 @@ class ScanService:
 
         # .rglob is recursive (finds files in subfolders)
         for file in directory.rglob("*"):  
-            # Check if the file's suffix (lowercased) is in our allowed set
-            # if AudioFormat.is_supported(file.suffix):
-            if file.suffix and file.suffix.lower() in target_suffixes:
+            if file.is_file() and file.suffix and file.suffix.lower() in target_suffixes:
                 yield file
 
 
@@ -59,10 +57,10 @@ class ScanService:
         If 'formats' is provided, it filters specifically for those.
         """
         if not directory.exists():
-           return None
+           return
         if directory.is_file():
             # Using the logger we built to keep the UI consistent
-            logger.stream(
+            self.logger.stream(
                 "Provided path is a file; scanning the parent directory instead.",
                 fg="yellow",
             )
@@ -71,9 +69,7 @@ class ScanService:
         target_suffixes = {container.suffix for container in searchable_containers} if searchable_containers else VideoContainer.supported_suffixes()
         # .rglob is recursive (finds files in subfolders)
         for file in directory.rglob("*"):  
-            # Check if the file's suffix (lowercased) is in our allowed set
-            # if AudioFormat.is_supported(file.suffix):
-            if file.suffix and file.suffix.lower() in target_suffixes:
+            if file.is_file() and file.suffix and file.suffix.lower() in target_suffixes:
                 yield file
 
     def get_media_files_by_suffix(self,
@@ -87,7 +83,7 @@ class ScanService:
            return # Generators should just 'return' to stop iteration, never return None
         if directory.is_file():
             # Using the logger we built to keep the UI consistent
-            logger.stream(
+            self.logger.stream(
                 "Provided path is a file; scanning the parent directory instead.",
                 fg="yellow",
             )
@@ -99,12 +95,9 @@ class ScanService:
         validated_suffixes = {
             f".{s.lstrip('.').lower()}" for s in source_suffixes
         }
-        # target_suffixes = {container.suffix for container in searchable_containers} if searchable_containers else VideoContainer.supported_suffixes()
         # .rglob is recursive (finds files in subfolders)
         for file in directory.rglob("*"):  
-            # Check if the file's suffix (lowercased) is in our allowed set
-            # if AudioFormat.is_supported(file.suffix):
-            if file.suffix and file.suffix.lower() in validated_suffixes:
+            if file.is_file() and file.suffix and file.suffix.lower() in validated_suffixes:
                 yield file
 
 
