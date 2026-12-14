@@ -28,14 +28,24 @@ class VideoContainer(Enum):
         self.description = description
 
     @classmethod
-    def from_format_name(cls, format_name: str | None) -> VideoContainer | None:
-        """Map ffprobe format_name to a normalized VideoContainer."""
+    def from_format_name(
+        cls, format_name: str | None, suffix: str | None = None
+    ) -> VideoContainer | None:
+        """Map ffprobe format_name to a normalized VideoContainer.
+
+        When ffprobe reports a shared muxer group (e.g. ``mov,mp4,m4a,3gp``),
+        an optional ``suffix`` (like ``.m4v`` or ``.mov``) disambiguates the
+        exact container if its muxer is present in ``format_name``.
+        """
         if format_name is None:
             return None
-        # ffprobe returned `"mov, mp4, m4a, 3gp, 3g2, mj2"`
         format_names = {
             part.strip().lower() for part in format_name.split(",") if part.strip()
         }
+        if suffix:
+            by_suffix = cls.from_suffix(suffix)
+            if by_suffix is not None and by_suffix.muxer in format_names:
+                return by_suffix
         for member in cls:
             if member.muxer in format_names:
                 return member

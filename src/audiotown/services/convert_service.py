@@ -169,55 +169,8 @@ class ConvertService:
                 str(temp_output),
             ]
         )
-        # self.logger.log(f'this is the convert_flac inside the `ConvertService`....self.dry_run: {self.dry_run}')
         if self.dry_run:
-
-            probe_cmd = [
-                self.ffprobe_path,
-                "-v",
-                "error",
-                "-show_entries",
-                # "stream=sample_rate,bits_per_raw_sample,bits_per_raw_sample,bit_rate, channels:format=duration:format_tags=title,artist,album,date,genre,tracks",
-                "stream=sample_rate,bits_per_raw_sample,bit_rate,channels:"
-                "format=duration:"
-                "format_tags=title,artist,album,date,genre,track",
-                "-of",
-                "json",
-                "-i",
-                str(file_path),
-            ]
-
-            try:
-                res = subprocess.run(probe_cmd, capture_output=True, text=True)
-                data = json.loads(res.stdout)
-                stream = data.get("streams", [{}])[0]
-                format_data = data.get("format", {})
-                tags = format_data.get("tags", {})
-                if tags and len(tags):
-                    tags = {str(k).lower().strip(): v for k, v in tags.items()}
-                # 2. Robust Extraction
-                s_rate = (
-                    f"{int(stream.get('sample_rate', 0)) // 1000}kHz"
-                    if stream.get("sample_rate")
-                    else "??kHz"
-                )
-
-                # We use .get() with None, then handle it
-                raw_bits = stream.get("bits_per_raw_sample", "") or stream.get(
-                    "bits_per_sample", ""
-                )
-                b_depth = f"{raw_bits}bit" if raw_bits and raw_bits != "0" else "??bit"
-
-                channels = f"{stream.get('channels', '?')}ch"
-
-                # 3. Concise vs. Detailed Info
-                quality_str = f"{s_rate}/{b_depth}/{channels}"
-
-            except Exception:
-                quality_str = "Metadata Error"
-                tags = {}
-                return False, ""
-            return True, ""
+            return True, f"[DRY RUN] Would convert {file_path.name} -> {output_path.name} ({target.encoder})"
 
         # temp output before the conversion completes
 

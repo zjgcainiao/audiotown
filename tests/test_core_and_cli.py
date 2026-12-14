@@ -26,6 +26,7 @@ from audiotown.consts.video.subtitle_mode import SubtitleMode
 from audiotown.consts.video.subtitle_stream_spec import SubtitleStreamSpec
 from audiotown.consts.video.video_codec import VideoCodec
 from audiotown.consts.video.video_container import VideoContainer
+from audiotown.consts.video.video_duplicate_group import VideoDuplicateGroup
 from audiotown.consts.video.video_encoder import VideoEncoder
 from audiotown.consts.video.video_folder_stats import VideoFolderStats
 from audiotown.consts.video.video_record import VideoRecord
@@ -141,6 +142,43 @@ class TestUtilsAndModels(unittest.TestCase):
         self.assertEqual(VideoContainer.from_suffix(".rmvb"), VideoContainer.RMVB)
         self.assertIsNone(VideoContainer.from_suffix(".rmx"))
         self.assertIsNone(VideoContainer.from_suffix(".mp4.bak"))
+
+        # Shared muxer group disambiguation via suffix
+        self.assertEqual(
+            VideoContainer.from_format_name("mov,mp4,m4a,3gp,3g2,mj2", suffix=".m4v"),
+            VideoContainer.M4V,
+        )
+        self.assertEqual(
+            VideoContainer.from_format_name("mov,mp4,m4a,3gp,3g2,mj2", suffix=".mov"),
+            VideoContainer.MOV,
+        )
+        # Lying extension (.mp4 on a real Matroska file) still trusts ffprobe
+        self.assertEqual(
+            VideoContainer.from_format_name("matroska,webm", suffix=".mp4"),
+            VideoContainer.MKV,
+        )
+
+    def test_video_languages_and_duplicate_waste_size_safety(self):
+        rec = VideoRecord(
+            file=Path("sample.mkv"),
+            container_name=VideoContainer.MKV,
+            video_streams=[_make_video_stream(lang="unknown")],
+            audio_streams=[
+                _make_audio_stream(lang="  und  "),
+                _make_audio_stream(lang="en-US"),
+            ],
+        )
+        self.assertEqual(rec.languages, {"eng"})
+
+        vdg = VideoDuplicateGroup(
+            key="sample",
+            count=2,
+            records=[
+                VideoRecord(file=Path("a.mp4"), nb_streams=2, bit_rate=5000, size_bytes=None),
+                VideoRecord(file=Path("b.mp4"), nb_streams=2, bit_rate=2000, size_bytes=None),
+            ],
+        )
+        self.assertEqual(vdg.waste_size, 0)
 
     def test_video_record_apple_compatibility_transcode_vs_remux(self):
         # Compatible H.264/AAC in MP4 -> DIRECT_PLAY

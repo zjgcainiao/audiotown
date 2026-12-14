@@ -23,4 +23,4 @@ class VideoDuplicateGroup:
         )
 
         # 2. Sum up every file EXCEPT the first one (the keeper)
-        return sum(rec.size_bytes for rec in sorted_recs[1:])
+        return sum(rec.size_bytes or 0 for rec in sorted_recs[1:])

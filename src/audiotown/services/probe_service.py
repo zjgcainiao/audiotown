@@ -328,7 +328,10 @@ class ProbeService:
         format_name = (
             format_data.get("format_name") if format_data is not None else None
         )
-        video_container = VideoContainer.from_format_name(str(format_name))
+        video_container = VideoContainer.from_format_name(
+            str(format_name) if format_name is not None else None,
+            suffix=video_file.suffix,
+        )
 
         nb_streams = (
             int(format_data["nb_streams"])

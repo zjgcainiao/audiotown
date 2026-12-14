@@ -17,18 +17,17 @@ A lightweight CLI for auditing and standardizing your media library. Built to tu
    - **Safe Preview Mode**: Supports `--dry-run` for both audio and video conversions without creating output directories or writing media files.
 5. **Structured JSON & Log Exports (`--report-path`)**: Export full `stats.json` / `convert.json`, `run.log`, and `meta.txt` bundles for auditing or bug reports.
 
-##  Prefer a Native macOS Experience?
+##  Prefer a Native macOS App? Try Audiotown Pro Free
 
-If you want this workflow in a dedicated desktop app, check out **Audiotown Pro** — a rugged media rescuer built specifically for the Apple ecosystem:
+Want this workflow in a native macOS desktop app? You can download and try **Audiotown Pro** for free directly from our website — built specifically for the Apple ecosystem:
 
 - **Deep Library Auditing**: Health scores, Direct Play readiness, codec compliance, and metadata gap analysis across audio and video libraries.
 - **Lossless Audio Integrity**: Batch-convert FLAC to Apple-compatible M4A (ALAC or AAC) with automated high-res artwork embedding.
 - **Legacy Video Recovery**: Move AVI, RMVB, MKV, and MP4 files into Apple-safe formats with intelligent subtitle handling.
 - **Built for Stamina**: Engineered for multi-thousand-file libraries.
 
-- 🌐 **Official Website & macOS App**: [audiotownpro.com](https://audiotownpro.com)
-- ⬇️ **Free macOS Direct Download (Backup Link)**: [AudiotownPro-2.0.0.zip](https://storage.googleapis.com/audiotownpro-public-media/releases/AudiotownPro-2.0.0.zip)
-- 🛒 **Gumroad**: [Learn more about Audiotown Pro on Gumroad](https://holleratme.gumroad.com/l/dclqyl)
+- 🌐 **Try Audiotown Pro for Free on the Website**: [audiotownpro.com](https://audiotownpro.com)
+- ⬇️ **Direct macOS Download (Backup Link)**: [AudiotownPro-2.0.0.zip](https://storage.googleapis.com/audiotownpro-public-media/releases/AudiotownPro-2.0.0.zip)
 
 ---
 

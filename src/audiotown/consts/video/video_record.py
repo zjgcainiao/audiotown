@@ -195,11 +195,16 @@ class VideoRecord:
             self.audio_streams if self.has_audio else []
         )
 
-        # Use a set comprehension with the walrus operator for clarity and speed
-        result =  {
-            LANGUAGE_MAP.get(l.lower(), l.lower())  # Use mapped value or original
-            for s in streams 
-            if (l := getattr(s, 'lang', None)) and l.lower() != "und"
-        }   
-        return result  
+        result: set[str | None] = set()
+        for s in streams:
+            raw_lang = getattr(s, "lang", None)
+            if not raw_lang:
+                continue
+            cleaned = str(raw_lang).strip().lower()
+            if not cleaned or cleaned == "und":
+                continue
+            mapped = LANGUAGE_MAP.get(cleaned, cleaned)
+            if mapped is not None:
+                result.add(mapped)
+        return result
 
