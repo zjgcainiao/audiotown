@@ -26,7 +26,9 @@ If you want this workflow in a dedicated desktop app, check out **Audiotown Pro*
 - **Legacy Video Recovery**: Move AVI, RMVB, MKV, and MP4 files into Apple-safe formats with intelligent subtitle handling.
 - **Built for Stamina**: Engineered for multi-thousand-file libraries.
 
-👉 [Learn more about Audiotown Pro on Gumroad](https://holleratme.gumroad.com/l/dclqyl)
+- 🌐 **Official Website & macOS App**: [audiotownpro.com](https://audiotownpro.com)
+- ⬇️ **Free macOS Direct Download (Backup Link)**: [AudiotownPro-2.0.0.zip](https://storage.googleapis.com/audiotownpro-public-media/releases/AudiotownPro-2.0.0.zip)
+- 🛒 **Gumroad**: [Learn more about Audiotown Pro on Gumroad](https://holleratme.gumroad.com/l/dclqyl)
 
 ---
 
